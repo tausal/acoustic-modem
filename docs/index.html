@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acoustic modem</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111416);--ink:light-dark(#14181b,#eef1f2);--soft:light-dark(#5b6469,#a3adb2);--line:light-dark(#c9d0d3,#3a4246);--go:light-dark(#0b57d0,#8ab4ff);--on-go:light-dark(#fff,#0a1a33);--trace:light-dark(#d33f00,#ff8a50)}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:20px 16px 40px;max-width:560px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+h1{font-size:26px;line-height:1.1;margin:0 0 20px}h2{font-size:18px;margin:32px 0 8px}
+label{display:block;font-weight:600;margin-bottom:6px}
+textarea{width:100%;min-height:80px;padding:12px;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;resize:vertical}
+button{min-height:48px;padding:0 18px;font:inherit;font-weight:600;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+button.main{background:var(--go);color:var(--on-go);border-color:var(--go)}button:disabled{opacity:.5}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.row .main{flex:1}
+.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+canvas{color:var(--trace);display:block;width:100%;height:110px;margin-top:12px;border:1px solid var(--line);border-radius:8px}
+ol{list-style:none;padding:0;margin:0}li{padding:12px 0;border-top:1px solid var(--line)}
+li p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;font-size:18px}
+</style>
+</head>
+<body>
+<h1>Acoustic modem</h1>
+<label for="text">Message</label>
+<textarea id="text">hello from the other phone</textarea>
+<div class="row"><button id="send" class="main">Send</button><button id="test">Send test</button></div>
+<p class="note" id="sendNote" role="status"></p>
+
+<h2>Receive</h2>
+<div class="row"><button id="listen" class="main">Listen</button><button id="save" disabled>Save recording</button></div>
+<canvas id="plot" aria-label="Tone level over the last 4 seconds"></canvas>
+<p class="note" id="state" role="status">Tap Listen before the other phone sends.</p>
+<p class="note" id="mic"></p>
+
+<h2>Messages</h2>
+<ol id="log"></ol>
+<p class="note">Version 2: 100 bits per second at 1 kHz. It can't tell if a message arrived damaged, except for the test message.</p>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+Preamble: best match at a wrong position 0.32 (needs 0.75)
+
+Volume, no noise
+  x1                         received 20/20  intact 20/20  bits wrong 0.00%
+  x0.1                       received 20/20  intact 20/20  bits wrong 0.00%
+  x0.01                      received 20/20  intact 20/20  bits wrong 0.00%
+  x0.001                     received 20/20  intact 20/20  bits wrong 0.00%
+
+Noise (SNR, 0-24 kHz)
+  0 dB                       received 20/20  intact 20/20  bits wrong 0.00%
+  -5 dB                      received 20/20  intact 20/20  bits wrong 0.00%
+  -10 dB                     received 20/20  intact 12/20  bits wrong 1.16%
+  -12 dB                     received 18/20  intact  1/20  bits wrong 2.22%
+  -15 dB                     received 16/20  intact  0/20  bits wrong 13.18%
+
+Clock mismatch, 255-byte message (20 s)
+  0 ppm                      received 20/20  intact 20/20  bits wrong 0.00%
+  50 ppm                     received 20/20  intact 20/20  bits wrong 0.00%
+  100 ppm                    received 20/20  intact 20/20  bits wrong 0.00%
+  200 ppm                    received 20/20  intact 20/20  bits wrong 0.00%
+  400 ppm                    received 20/20  intact  0/20  bits wrong 19.71%
+
+Receiver runs at 44.1 kHz
+  44.1 kHz                   received 20/20  intact 20/20  bits wrong 0.00%
+
+Echo (RT60)
+  0.05 s                     received 20/20  intact 18/20  bits wrong 0.80%
+  0.1 s                      received 18/20  intact 14/20  bits wrong 1.39%
+  0.3 s                      received 16/20  intact  6/20  bits wrong 8.57%
+  0.6 s                      received 13/20  intact  2/20  bits wrong 3.99%
+
+Looped room noise from the live v1 recording, at the live volume and below
+  x1 of live volume          received 20/20  intact 20/20  bits wrong 0.00%
+  x0.5 of live volume        received 20/20  intact 16/20  bits wrong 1.89%
+  x0.25 of live volume       received 20/20  intact  1/20  bits wrong 20.67%
+  x0.1 of live volume        received 15/20  intact  0/20  bits wrong 46.35%
+
+False starts in 10 minutes of pure white noise: 0
