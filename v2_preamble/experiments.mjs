@@ -1,54 +1,12 @@
-// Same idea as v1_ook/experiments.py, for the modem the web app uses.
+// Same idea as v1_ook/experiments.py, for v2 (./modem.js).
 // Every recording starts at a random moment and arrives at 1% volume unless
 // stated: both broke v1 completely. Run: node v2_preamble/experiments.mjs
 // or one section: node v2_preamble/experiments.mjs echo
-import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { AMPLITUDE, PREAMBLE, Receiver, modulate, toBits } from '../docs/modem.js';
+import { existsSync } from 'node:fs';
+import { LIVE, RATE, addNoise, echo, gauss, liveNoise, random, resample, runSections, snrSigma } from '../common/channel.mjs';
+import { AMPLITUDE, PREAMBLE, Receiver, modulate, toBits } from './modem.js';
 
-const RATE = 48000, TRIALS = 20, BYTES = 40;
-const LIVE = new URL('../v1_ook/recording.wav', import.meta.url);
-
-function random(seed) {                 // mulberry32
-  return () => {
-    seed = (seed + 0x6D2B79F5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
-const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
-
-function addNoise(x, sigma, r) { return x.map(v => v + sigma * gauss(r)); }
-const snrSigma = (gain, db) => gain * AMPLITUDE / Math.SQRT2 / 10 ** (db / 20);
-
-function resample(x, ratio) {           // ratio: input samples per output sample
-  return Float32Array.from({ length: Math.floor((x.length - 1) / ratio) }, (_, i) => {
-    const p = i * ratio, k = Math.floor(p);
-    return x[k] + (p - k) * (x[k + 1] - x[k]);
-  });
-}
-
-// Echo only matters at 1 kHz, so filter through sparse random reflections.
-function echo(x, rt60, r) {
-  const taps = Array.from({ length: 200 }, () => {
-    const t = r() * rt60;
-    return [Math.round(t * RATE), gauss(r) * 10 ** (-3 * t / rt60)];
-  });
-  const norm = Math.sqrt(taps.reduce((s, [, g]) => s + g * g, 0));
-  const out = Float32Array.from(x);     // tail energy equals the direct path
-  for (const [d, g] of taps) for (let i = d; i < x.length; i++) out[i] += g / norm * x[i - d];
-  return out;
-}
-
-function liveNoise() {                  // room noise after the v1 pattern ended
-  const buf = readFileSync(LIVE);
-  const data = buf.indexOf('data', 12, 'latin1') + 8;
-  const pcm = new Int16Array(buf.buffer.slice(buf.byteOffset + data, buf.byteOffset + data + ((buf.length - data) & ~1)));
-  return Float32Array.from(pcm.subarray(Math.round(10.8 * RATE)), v => v / 32768);
-}
+const TRIALS = 20, BYTES = 40;
 
 function run(label, impair, { gain = 0.01, rate = RATE, bytes = BYTES } = {}) {
   let found = 0, intact = 0, wrong = 0, total = 0;
@@ -124,16 +82,4 @@ const sections = {
   },
 };
 
-const chosen = process.argv[2];
-if (chosen) {
-  sections[chosen]();
-} else {                                // each section in its own process, 4 at a time
-  const names = Object.keys(sections), output = {};
-  const exec = promisify(execFile), queue = [...names];
-  await Promise.all(Array.from({ length: 4 }, async () => {
-    for (let name; (name = queue.shift());) {
-      output[name] = (await exec(process.execPath, [fileURLToPath(import.meta.url), name])).stdout;
-    }
-  }));
-  process.stdout.write(names.map(n => output[n]).join(''));
-}
+await runSections(sections, import.meta.url);

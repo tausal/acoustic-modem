@@ -1,4 +1,4 @@
-import { BIT_RATE, MAX_BYTES, PREAMBLE, Receiver, STEP_RATE, modulate, toBits } from './modem.js';
+import { BIT_RATE, MAX_BYTES, Receiver, STEP_RATE, encode, frameBits, modulate, toBits } from './modem.js?v=3';
 
 const $ = id => document.getElementById(id);
 const TEST = 'The quick brown fox jumps over 13 lazy dogs';
@@ -16,11 +16,11 @@ async function audio(mode) {
   return ctx;
 }
 
-const encode = text => new TextEncoder().encode(text);
-const duration = bytes => (PREAMBLE.length + 8 + 8 * bytes) / BIT_RATE;
+const utf8 = text => new TextEncoder().encode(text);
+const duration = bytes => frameBits(bytes) / BIT_RATE;
 
 function describe() {
-  const n = encode($('text').value).length;
+  const n = utf8($('text').value).length;
   $('sendNote').textContent = n > MAX_BYTES
     ? `Too long: ${n} of ${MAX_BYTES} bytes`
     : n ? `${n} bytes, takes ${duration(n).toFixed(1)} s` : 'Type a message first';
@@ -31,7 +31,7 @@ function describe() {
 async function send(text) {
   try {
     const out = await audio(session ? 'play-and-record' : 'playback');
-    const samples = modulate(encode(text), out.sampleRate);
+    const samples = modulate(utf8(text), out.sampleRate);
     const buffer = out.createBuffer(1, samples.length, out.sampleRate);
     buffer.copyToChannel(samples, 0);
     playing = out.createBufferSource();
@@ -66,7 +66,7 @@ async function listen() {
     source.connect(recorder).connect(mute).connect(input.destination);
 
     recording = { rate: input.sampleRate, chunks: [], samples: 0 };
-    const receiver = new Receiver(input.sampleRate, show, () => status('Message starting…'));
+    const receiver = new Receiver(input.sampleRate, show, () => status('Message starting…'), showDamaged);
     recorder.port.onmessage = ({ data }) => {
       receiver.push(data);
       recording.chunks.push(data);
@@ -108,23 +108,32 @@ function stop() {
 const status = text => { $('state').textContent = text; };
 
 function show(message) {
-  const text = new TextDecoder().decode(message.bytes);
+  const n = message.fixed;
+  addToLog(new TextDecoder().decode(message.bytes), n ? `repaired ${n} byte${n > 1 ? 's' : ''}` : 'no errors', message);
+  status('Message received. Still listening…');
+}
+
+function showDamaged(message) {
+  addToLog('Message too damaged to read. Ask for it again.', `can't be repaired${compare(message.raw)}`, message);
+  status('Damaged message. Still listening…');
+}
+
+function addToLog(text, result, { match, one, zero }) {
   const item = document.createElement('li'), body = document.createElement('p'), info = document.createElement('p');
   body.textContent = text;
   info.className = 'note';
   info.style.fontSize = '14px';
-  info.textContent = `${new Date().toLocaleTimeString()} · pattern match ${Math.round(message.match * 100)}%`
-    + ` · level ${message.one.toPrecision(2)} for 1s, ${message.zero.toPrecision(2)} for 0s${compare(message.bytes)}`;
+  info.textContent = `${new Date().toLocaleTimeString()} · ${result} · pattern match ${Math.round(match * 100)}%`
+    + ` · level ${one.toPrecision(2)} for 1s, ${zero.toPrecision(2)} for 0s`;
   item.append(body, info);
   $('log').prepend(item);
-  status('Message received. Still listening…');
 }
 
-// If this looks like the test message, count its wrong bits.
-function compare(bytes) {
-  const want = toBits(encode(TEST)), got = toBits(bytes);
+// If the damaged bytes look like the test message, count the wrong bits.
+function compare(raw) {
+  const want = toBits(encode(utf8(TEST))), got = toBits(raw);
   const wrong = want.filter((bit, i) => bit !== got[i]).length;
-  return wrong < want.length * 0.3 ? ` · test message: ${wrong} of ${want.length} bits wrong` : '';
+  return wrong < want.length * 0.35 ? `, test message with ${wrong} of ${want.length} bits wrong` : '';
 }
 
 function draw() {

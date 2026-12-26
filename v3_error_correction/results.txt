@@ -1,0 +1,38 @@
+Repair code: 4000/4000 fixed with 0-8 wrong bytes; 0/4000 wrongly accepted with 9 (before the checksum)
+
+One bang at a random moment, 100x louder than the tone; length is the time to fade by 60 dB
+  0.1 s                    v2: intact  4  wrong 33   v3: intact 39  wrong  0   of 40
+  0.3 s                    v2: intact  0  wrong 36   v3: intact 38  wrong  0   of 40
+  0.6 s                    v2: intact  0  wrong 36   v3: intact 38  wrong  0   of 40
+  1 s                      v2: intact  0  wrong 36   v3: intact 38  wrong  0   of 40
+  2 s                      v2: intact  0  wrong 36   v3: intact  5  wrong  0   of 40
+
+Several 0.3 s bangs
+  2 bangs                  v2: intact  0  wrong 32   v3: intact 35  wrong  0   of 40
+  3 bangs                  v2: intact  0  wrong 31   v3: intact 33  wrong  0   of 40
+  5 bangs                  v2: intact  0  wrong 26   v3: intact  5  wrong  0   of 40
+
+Steady noise (SNR, 0-24 kHz)
+  -5 dB                    v2: intact 40  wrong  0   v3: intact 40  wrong  0   of 40
+  -10 dB                   v2: intact 23  wrong 17   v3: intact 40  wrong  0   of 40
+  -12 dB                   v2: intact  2  wrong 36   v3: intact 31  wrong  0   of 40
+  -15 dB                   v2: intact  0  wrong 34   v3: intact  0  wrong  0   of 40
+
+Echo (RT60)
+  0.05 s                   v2: intact 37  wrong  2   v3: intact 37  wrong  0   of 40
+  0.1 s                    v2: intact 29  wrong  8   v3: intact 29  wrong  0   of 40
+  0.3 s                    v2: intact  7  wrong 20   v3: intact 14  wrong  0   of 40
+  0.6 s                    v2: intact  3  wrong 23   v3: intact  6  wrong  0   of 40
+
+Clock mismatch, 230-byte message (18-20 s)
+  0 ppm                    v2: intact 40  wrong  0   v3: intact 40  wrong  0   of 40
+  100 ppm                  v2: intact 40  wrong  0   v3: intact 40  wrong  0   of 40
+  200 ppm                  v2: intact 40  wrong  0   v3: intact 40  wrong  0   of 40
+  300 ppm                  v2: intact  0  wrong 40   v3: intact  0  wrong  0   of 40
+
+Looped room noise from the live v1 recording
+  x1 of live volume        v2: intact 40  wrong  0   v3: intact 40  wrong  0   of 40
+  x0.5 of live volume      v2: intact 28  wrong 11   v3: intact 33  wrong  0   of 40
+  x0.25 of live volume     v2: intact  1  wrong 38   v3: intact  1  wrong  0   of 40
+
+5 minutes of bangs with nobody sending: 0 false starts, 0 damage reports, 0 messages

@@ -1,15 +1,19 @@
-// v2: v1's on-off keying plus a known opening pattern (preamble).
+// v3: v2 plus error repair and checking.
 //
-// Frame: PREAMBLE (32 bits) | length in bytes (8 bits) | message bytes
+// Frame: PREAMBLE (32 bits) | length, message, checksum (2 bytes) | 16 repair bytes
 //
-// The receiver slides the preamble over the 1 kHz tone level. The best match
-// gives the start; the levels of its known 1s and 0s give the threshold.
-// Still missing: clock tracking, echo handling, error detection/correction.
+// v2 trusted its length byte, so one wrong bit there lost the message. v3 never
+// needs it early: after every byte it tries to repair what it has so far, and
+// accepts only if the length and checksum both agree.
+// Still missing: clock tracking, echo handling.
+
+import { PARITY, protect, repair } from './reed-solomon.js?v=3';
 
 export const FREQ = 1000;
 export const BIT_RATE = 100;
 export const AMPLITUDE = 0.5;
-export const MAX_BYTES = 255;
+const EXTRA = 3 + PARITY;               // length, checksum, repair bytes
+export const MAX_BYTES = 255 - EXTRA;
 export const PREAMBLE = [...'10101110110001111100110100100000'].map(Number);
 export const MIN_MATCH = 0.75;
 
@@ -26,9 +30,33 @@ function toBytes(bits) {
   return out;
 }
 
+function checksum(bytes) {              // CRC-16/CCITT
+  let crc = 0xffff;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = ((crc << 1) ^ (crc & 0x8000 ? 0x1021 : 0)) & 0xffff;
+  }
+  return [crc >> 8, crc & 255];
+}
+
+export function encode(message) {
+  const body = [message.length, ...message];
+  return protect([...body, ...checksum(body)]);
+}
+
+function decode(received) {
+  const result = repair(received);
+  if (!result) return null;
+  const { data, fixed } = result, body = data.subarray(0, -2), sum = checksum(body);
+  if (body[0] !== body.length - 1 || sum[0] !== data.at(-2) || sum[1] !== data.at(-1)) return null;
+  return { bytes: body.slice(1), fixed };
+}
+
+export const frameBits = bytes => PREAMBLE.length + 8 * (bytes + EXTRA);
+
 export function modulate(bytes, rate) {
   if (!bytes.length || bytes.length > MAX_BYTES) throw new RangeError(`Message must be 1-${MAX_BYTES} bytes`);
-  const bits = [...PREAMBLE, ...toBits([bytes.length]), ...toBits(bytes)];
+  const bits = [...PREAMBLE, ...toBits(encode(bytes))];
   const audio = new Float32Array(Math.round(bits.length * rate / BIT_RATE));
   for (let i = 0; i < audio.length; i++) {
     const bit = bits[Math.min(bits.length - 1, Math.floor(i * BIT_RATE / rate))];
@@ -38,15 +66,17 @@ export function modulate(bytes, rate) {
 }
 
 export class Receiver {
-  // onMessage gets {bytes, match, one, zero, threshold, startSeconds}
-  constructor(rate, onMessage, onStart = () => {}) {
-    Object.assign(this, { rate, onMessage, onStart });
+  // onMessage gets {bytes, fixed, match, one, zero, threshold, startSeconds}.
+  // onDamaged gets the same without bytes and fixed, but with raw: the unrepaired
+  // bytes. It fires when a message seems to have ended but can't be repaired.
+  constructor(rate, onMessage, onStart = () => {}, onDamaged = () => {}) {
+    Object.assign(this, { rate, onMessage, onStart, onDamaged });
     this.sample = 0;
     this.re = this.im = 0;
     this.blocks = [];                   // last STEPS partial sums, 1 ms each
     this.levels = [];                   // levels[k]: tone level over the bit starting at step k
     this.best = null;
-    this.frame = null;
+    this.frames = [];                   // messages being read; a false start can't block a real one
   }
 
   push(audio) {
@@ -68,7 +98,8 @@ export class Receiver {
     for (const [r, i] of this.blocks) { re += r; im += i; }
     this.blocks.shift();
     this.levels.push(2 * Math.hypot(re, im) * BIT_RATE / this.rate);
-    if (this.frame) this.#read(); else this.#search();
+    this.#search();
+    this.frames = this.frames.filter(f => this.#read(f));
   }
 
   #search() {
@@ -85,13 +116,13 @@ export class Receiver {
     });
     one /= ones;
     zero /= PREAMBLE.length - ones;
-    this.frame = {
+    const frame = {
       ...this.best, one, zero, threshold: (one + zero) / 2,
-      next: this.best.start + PREAMBLE.length * STEPS, bits: [], length: 0,
+      next: this.best.start + PREAMBLE.length * STEPS, bits: [],
     };
     this.best = null;
-    this.onStart(this.frame);
-    this.#read();
+    this.frames.push(frame);
+    this.onStart(frame);
   }
 
   // Pearson correlation of the levels with the preamble: 1 is a perfect match
@@ -108,21 +139,23 @@ export class Receiver {
     return spread > 1e-18 ? (n * sxy - sx * sy) / Math.sqrt(spread) : 0;
   }
 
-  #read() {
-    const f = this.frame;
+  // Returns whether to keep reading this message.
+  #read(f) {
     while (f.next < this.levels.length) {
       f.bits.push(this.levels[f.next] > f.threshold ? 1 : 0);
       f.next += STEPS;
-      if (f.bits.length === 8) f.length = toBytes(f.bits)[0];
-      if (f.bits.length < 8 || f.bits.length < 8 + 8 * f.length) continue;
-      this.frame = null;
-      if (f.length) {
-        this.onMessage({
-          bytes: toBytes(f.bits.slice(8)), match: f.match, one: f.one, zero: f.zero,
-          threshold: f.threshold, startSeconds: f.start / STEP_RATE,
-        });
-      }
-      return;
+      if (f.bits.length % 8) continue;
+      const raw = toBytes(f.bits);
+      if (raw.length <= EXTRA) continue;
+      const info = {
+        match: f.match, one: f.one, zero: f.zero, threshold: f.threshold, startSeconds: f.start / STEP_RATE,
+      };
+      const message = decode(raw);
+      if (message) { this.onMessage({ ...message, ...info }); return false; }
+      // The unrepaired length is only a hint, so report damage but keep trying.
+      if (raw.length === raw[0] + EXTRA) this.onDamaged({ raw, ...info });
+      if (raw.length === 255) return false;
     }
+    return true;
   }
 }

@@ -72,3 +72,41 @@ row says otherwise (`v2_preamble/results.txt`):
 
 The app was tested in one desktop browser with its output wired to its input:
 0 of 344 bits wrong. Not yet tried on phones or through air.
+
+## v2 live, phone to phone, reported 2026-12-26
+
+Reported by hand; no recordings were saved. Phone models not recorded.
+
+| Test | Result |
+|---|---|
+| Phones touching | Worked, pattern match 99% |
+| Phones 10 cm apart | Worked, pattern match 99% |
+| Fireworks outside the window | Message arrived scrambled, shown as if it were fine |
+
+So sudden loud noise came before echo as a real problem.
+
+## v3: repair and checking (`docs/`, tests in `v3_error_correction/`)
+
+Same tone, speed and opening pattern. Each message gains a 2-byte checksum and
+16 Reed-Solomon repair bytes, which fix any 8 wrong bytes. That adds 1.4 s to
+every message and lowers the limit from 255 to 236 bytes. v2 is kept in
+`v2_preamble/modem.js`. v2 and v3 phones cannot talk to each other.
+
+Simulated, 40 messages of 40 bytes per row (`v3_error_correction/results.txt`).
+"Wrong" means damaged text was shown as if it were fine.
+
+| Condition | v2 intact / wrong | v3 intact / wrong |
+|---|---|---|
+| One bang, fades in 0.1 s | 4 / 33 | 39 / 0 |
+| One bang, fades in 1 s | 0 / 36 | 38 / 0 |
+| One bang, fades in 2 s | 0 / 36 | 5 / 0 |
+| Three / five 0.3 s bangs | 0 / 31, 0 / 26 | 33 / 0, 5 / 0 |
+| Noise at -10 dB / -12 dB | 23 / 17, 2 / 36 | 40 / 0, 31 / 0 |
+| Echo 0.1 s / 0.3 s | 29 / 8, 7 / 20 | 29 / 0, 14 / 0 |
+
+- v3 never showed a wrong message in any row.
+- A bang on the opening pattern still loses the message.
+- Echo is barely better: it damages bits all through the message, more than 8
+  bytes' worth. It is the likely next problem as phones move apart.
+- Bangs are synthetic white noise. Real fireworks may overload the microphone or
+  trigger a phone's automatic volume, which is not simulated.
